@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Purple 1024 - 召唤先知版</title>
+    <meta name="description" content="一个紫色的1024小游戏，支持AI战术分析。">
+    <style>
+        :root {
+            --bg-color: #1a0b2e; /* 深邃紫背景 */
+            --grid-bg: #2e1065;  /* 棋盘背景 */
+            --cell-empty: #4c1d95; /* 空格子颜色 */
+            --text-white: #ffffff;
+            --accent-glow: #d8b4fe;
+            --btn-grad: linear-gradient(90deg, #9333ea, #db2777);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-white);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            touch-action: none;
+            position: relative;
+        }
+
+        /* 顶部 UI */
+        .header {
+            width: 340px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .title-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .title {
+            font-size: 42px;
+            font-weight: 800;
+            margin: 0;
+            background: linear-gradient(45deg, #c084fc, #e879f9);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(192, 132, 252, 0.5);
+        }
+
+        .subtitle {
+            font-size: 12px;
+            color: #a78bfa;
+            margin-top: -5px;
+        }
+
+        .scores-container {
+            display: flex;
+            gap: 8px;
+        }
+
+        .score-box {
+            background: #5b21b6;
+            padding: 5px 12px;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 50px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .score-label {
+            font-size: 9px;
+            color: #d8b4fe;
+            text-transform: uppercase;
+        }
+
+        .score-val {
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        /* 计时器条 */
+        .timer-bar-container {
+            width: 340px;
+            height: 6px;
+            background: #2e1065;
+            border-radius: 3px;
+            margin-bottom: 15px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.5);
+        }
+
+        .timer-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #a855f7, #ec4899);
+            width: 100%;
+            transition: width 1s linear;
+            box-shadow: 0 0 10px #ec4899;
+        }
+
+        .timer-text {
+            position: absolute;
+            top: -20px;
+            right: 0;
+            font-size: 12px;
+            color: #e879f9;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 功能按钮区 */
+        .actions-bar {
+            width: 340px;
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 10px;
+            gap: 10px;
+        }
+
+        .action-btn {
+            background: rgba(91, 33, 182, 0.5);
+            border: 1px solid #7c3aed;
+            color: #d8b4fe;
+            border-radius: 20px;
+            padding: 5px 12px;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.2s;
+        }
+
+        .action-btn:hover {
+            background: #7c3aed;
+            color: white;
+            box-shadow: 0 0 10px rgba(124, 58, 237, 0.5);
+        }
+
+        .ai-btn {
+            background: linear-gradient(135deg, #4c1d95, #831843);
+            border: 1px solid #e879f9;
+            color: white;
+            animation: pulse-glow 2s infinite;
+        }
+
+        @keyframes pulse-glow {
+            0% { box-shadow: 0 0 5px #e879f9; }
+            50% { box-shadow: 0 0 15px #e879f9; }
+            100% { box-shadow: 0 0 5px #e879f9; }
+        }
+
+        /* 游戏棋盘 */
+        .game-container {
+            width: 340px;
+            height: 340px;
+            background-color: var(--grid-bg);
+            border-radius: 12px;
+            padding: 10px;
+            position: relative;
+            box-sizing: border-box;
+            box-shadow: 0 0 40px rgba(139, 92, 246, 0.2);
+        }
+
+        .grid-bg {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 10px;
+            width: 100%;
+            height: 100%;
+        }
+
+        .grid-cell {
+            background-color: var(--cell-empty);
+            border-radius: 8px;
+            width: 100%;
+            height: 100%;
+        }
+
+        .tile-container {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            bottom: 10px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        /* 方块样式 */
+        .tile {
+            position: absolute;
+            width: 72.5px;
+            height: 72.5px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 32px;
+            transition: transform 0.1s ease-in-out, opacity 0.1s;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            z-index: 10;
+        }
+        
+        /* 颜色等级 - 紫色系 */
+        .tile-2 { background: #f3e8ff; color: #581c87; }
+        .tile-4 { background: #e9d5ff; color: #581c87; }
+        .tile-8 { background: #d8b4fe; color: #581c87; }
+        .tile-16 { background: #c084fc; color: #ffffff; }
+        .tile-32 { background: #a855f7; color: #ffffff; }
+        .tile-64 { background: #9333ea; color: #ffffff; box-shadow: 0 0 10px #9333ea; }
+        .tile-128 { background: #7e22ce; color: #ffffff; box-shadow: 0 0 15px #7e22ce; font-size: 28px; }
+        .tile-256 { background: #6b21a8; color: #ffffff; box-shadow: 0 0 20px #6b21a8; font-size: 28px; }
+        .tile-512 { background: #581c87; color: #ffffff; box-shadow: 0 0 25px #581c87; font-size: 28px; }
+        .tile-1024 { 
+            background: linear-gradient(135deg, #db2777, #7c3aed); 
+            color: #ffffff; 
+            box-shadow: 0 0 30px #d946ef; 
+            font-size: 24px;
+            border: 2px solid #f0abfc;
+        }
+
+        .tile-new { animation: appear 0.2s ease-out; }
+        .tile-merged { animation: pop 0.2s ease-in-out; }
+
+        @keyframes appear { 0% { opacity: 0; transform: scale(0); } 100% { opacity: 1; transform: scale(1); } }
+        @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+        /* 粒子特效 */
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            background: radial-gradient(circle, #e879f9 0%, rgba(168, 85, 247, 0) 70%);
+            pointer-events: none;
+            z-index: 20;
+            opacity: 0.8;
+        }
+
+        /* 通用模态框遮罩 */
+        .modal-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(26, 11, 46, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            border-radius: 12px;
+            display: none;
+            backdrop-filter: blur(8px);
+            padding: 20px;
+            text-align: center;
+        }
+
+        .modal-title {
+            font-size: 32px;
+            color: #e879f9;
+            margin-bottom: 10px;
+        }
+
+        .modal-text {
+            color: #d8b4fe;
+            margin-bottom: 20px;
+            line-height: 1.5;
+            font-size: 14px;
+        }
+
+        .btn {
+            background: var(--btn-grad);
+            border: none;
+            color: white;
+            padding: 12px 30px;
+            font-size: 16px;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(219, 39, 119, 0.4);
+            transition: transform 0.1s;
+        }
+
+        .btn:active { transform: scale(0.95); }
+        .btn-secondary { background: #4c1d95; box-shadow: none; border: 1px solid #7c3aed; }
+
+        /* API Key 输入框 */
+        .api-input {
+            background: #2e1065;
+            border: 1px solid #7c3aed;
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            width: 80%;
+            margin-bottom: 15px;
+            font-family: monospace;
+        }
+
+        /* AI 消息气泡 */
+        .ai-message-box {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 320px;
+            background: rgba(76, 29, 149, 0.95);
+            border: 1px solid #e879f9;
+            border-radius: 12px;
+            padding: 15px;
+            color: #fff;
+            font-size: 14px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            display: none;
+            z-index: 90;
+            animation: slideUp 0.3s ease-out;
+        }
+        
+        .ai-message-box::before {
+            content: '🔮 紫色先知';
+            display: block;
+            font-size: 10px;
+            color: #e879f9;
+            margin-bottom: 5px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .close-ai {
+            position: absolute;
+            top: 5px;
+            right: 10px;
+            color: #a78bfa;
+            cursor: pointer;
+            font-size: 18px;
+        }
+
+        @keyframes slideUp {
+            from { transform: translate(-50%, 20px); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+
+        .footer {
+            margin-top: 15px;
+            font-size: 12px;
+            color: #6d28d9;
+            text-align: center;
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            border: 3px solid rgba(255,255,255,0.1);
+            border-radius: 50%;
+            border-top: 3px solid #e879f9;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="title-group">
+            <h1 class="title">1024</h1>
+            <span class="subtitle">Purple Edition</span>
+        </div>
+        <div class="scores-container">
+            <div class="score-box">
+                <span class="score-label">关卡</span>
+                <span class="score-val" id="level-display">1</span>
+            </div>
+            <div class="score-box">
+                <span class="score-label">分数</span>
+                <span class="score-val" id="score-display">0</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="actions-bar">
+        <button class="action-btn" onclick="showSettings()">⚙️ 设置</button>
+        <button class="action-btn ai-btn" onclick="summonOracle()">🔮 召唤先知</button>
+    </div>
+
+    <div class="timer-bar-container">
+        <div class="timer-text" id="timer-text">10:00</div>
+        <div class="timer-bar" id="timer-bar"></div>
+    </div>
+
+    <div class="game-container" id="game-area">
+        <div class="grid-bg">
+            <div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div>
+            <div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div>
+            <div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div>
+            <div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div>
+        </div>
+
+        <div class="tile-container" id="tile-container"></div>
+
+        <!-- AI Message Bubble -->
+        <div class="ai-message-box" id="ai-box">
+            <span class="close-ai" onclick="closeAI()">&times;</span>
+            <div id="ai-content"></div>
+        </div>
+
+        <!-- Game Over / Win Modal -->
+        <div class="modal-overlay" id="game-modal">
+            <h2 class="modal-title" id="modal-msg">游戏结束</h2>
+            <p class="modal-text" id="modal-sub"></p>
+            <button class="btn" id="restart-btn" onclick="resetGame()">重新开始</button>
+        </div>
+
+        <!-- Settings Modal -->
+        <div class="modal-overlay" id="settings-modal" style="z-index: 110;">
+            <h2 class="modal-title">游戏设置</h2>
+            <p class="modal-text">输入 Gemini API Key 以启用 AI 先知功能。<br><span style="font-size:10px; opacity:0.7">(Key 仅保存在本地浏览器中)</span></p>
+            <input type="password" id="api-key-input" class="api-input" placeholder="Paste your API Key here">
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-secondary" onclick="closeSettings()">取消</button>
+                <button class="btn" onclick="saveSettings()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        键盘 ↑ ↓ ← → 或 滑动屏幕<br>
+        10分钟内合成 1024
+    </div>
+
+    <script>
+        // --- 核心游戏逻辑 ---
+        const GRID_SIZE = 4;
+        const TARGET_VALUE = 1024;
+        const TIME_LIMIT = 600; 
+
+        let grid = [];
+        let score = 0;
+        let level = 1;
+        let timeLeft = TIME_LIMIT;
+        let timerId = null;
+        let isPlaying = false;
+        
+        // 你的 Gemini API Key (可以在设置中修改)
+        let geminiApiKey = localStorage.getItem('gemini_api_key') || '';
+
+        // DOM Elements
+        const tileContainer = document.getElementById('tile-container');
+        const scoreDisplay = document.getElementById('score-display');
+        const levelDisplay = document.getElementById('level-display');
+        const timerBar = document.getElementById('timer-bar');
+        const timerText = document.getElementById('timer-text');
+        const gameModal = document.getElementById('game-modal');
+        const settingsModal = document.getElementById('settings-modal');
+        const aiBox = document.getElementById('ai-box');
+        const aiContent = document.getElementById('ai-content');
+
+        // Init
+        init();
+
+        function init() {
+            setupInput();
+            startLevel(1);
+        }
+
+        function startLevel(lvl) {
+            level = lvl;
+            timeLeft = TIME_LIMIT;
+            score = 0;
+            grid = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(0));
+            isPlaying = true;
+            
+            levelDisplay.textContent = level;
+            scoreDisplay.textContent = score;
+            gameModal.style.display = 'none';
+            closeAI();
+            tileContainer.innerHTML = '';
+            
+            spawnTile();
+            spawnTile();
+            render();
+
+            if (timerId) clearInterval(timerId);
+            updateTimerUI();
+            timerId = setInterval(() => {
+                if (!isPlaying) return;
+                timeLeft--;
+                updateTimerUI();
+                if (timeLeft <= 0) gameOver(false);
+            }, 1000);
+        }
+
+        function updateTimerUI() {
+            const pct = (timeLeft / TIME_LIMIT) * 100;
+            timerBar.style.width = `${pct}%`;
+            const m = Math.floor(timeLeft / 60);
+            const s = timeLeft % 60;
+            timerText.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            timerBar.style.background = pct < 20 ? '#ef4444' : 'linear-gradient(90deg, #a855f7, #ec4899)';
+        }
+
+        function spawnTile() {
+            const empties = [];
+            for(let r=0; r<GRID_SIZE; r++) {
+                for(let c=0; c<GRID_SIZE; c++) {
+                    if (grid[r][c] === 0) empties.push({r,c});
+                }
+            }
+            if (empties.length) {
+                const pos = empties[Math.floor(Math.random()*empties.length)];
+                grid[pos.r][pos.c] = Math.random() < 0.9 ? 2 : 4;
+                return pos;
+            }
+            return null;
+        }
+
+        function render(newPos = null, merged = []) {
+            tileContainer.innerHTML = '';
+            const cellSize = 72.5, gap = 10;
+            
+            for(let r=0; r<GRID_SIZE; r++) {
+                for(let c=0; c<GRID_SIZE; c++) {
+                    const val = grid[r][c];
+                    if (val > 0) {
+                        const tile = document.createElement('div');
+                        tile.className = `tile tile-${val} ${val > 1024 ? 'tile-1024' : ''}`;
+                        tile.textContent = val;
+                        
+                        const left = c * (cellSize + gap);
+                        const top = r * (cellSize + gap);
+                        tile.style.transform = `translate(${left}px, ${top}px)`;
+
+                        if (newPos && newPos.r === r && newPos.c === c) tile.classList.add('tile-new');
+                        if (merged.some(p => p.r === r && p.c === c)) {
+                            tile.classList.add('tile-merged');
+                            createSplash(left + cellSize/2, top + cellSize/2);
+                        }
+                        tileContainer.appendChild(tile);
+                    }
+                }
+            }
+        }
+
+        function createSplash(x, y) {
+            for(let i=0; i<6; i++) {
+                const p = document.createElement('div');
+                p.classList.add('particle');
+                const size = Math.random()*6+4;
+                p.style.width = p.style.height = `${size}px`;
+                p.style.left = `${x}px`;
+                p.style.top = `${y}px`;
+                
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 30 + Math.random()*30;
+                
+                tileContainer.appendChild(p);
+                p.animate([
+                    { transform: 'translate(-50%, -50%) scale(1)', opacity: 0.8 },
+                    { transform: `translate(calc(-50% + ${Math.cos(angle)*dist}px), calc(-50% + ${Math.sin(angle)*dist}px)) scale(0)`, opacity: 0 }
+                ], { duration: 500, easing: 'cubic-bezier(0, .9, .57, 1)' }).onfinish = () => p.remove();
+            }
+        }
+
+        // --- Move Logic ---
+        function move(dir) {
+            if (!isPlaying) return;
+            
+            let rotated = JSON.parse(JSON.stringify(grid));
+            let rotations = 0;
+            if (dir===1) { rotated=rotateLeft(rotated); rotations=1; }
+            else if (dir===2) { rotated=rotateLeft(rotateLeft(rotated)); rotations=2; }
+            else if (dir===3) { rotated=rotateLeft(rotateLeft(rotateLeft(rotated))); rotations=3; }
+
+            let moved = false, scoreAdd = 0, mergedIndices = [];
+
+            for(let r=0; r<GRID_SIZE; r++) {
+                let row = rotated[r].filter(v => v!==0);
+                let newRow = [], skip = false;
+                for(let c=0; c<row.length; c++) {
+                    if (skip) { skip=false; continue; }
+                    if (c<row.length-1 && row[c]===row[c+1]) {
+                        newRow.push(row[c]*2);
+                        scoreAdd += row[c]*2;
+                        mergedIndices.push({r, c: newRow.length-1});
+                        skip=true;
+                    } else {
+                        newRow.push(row[c]);
+                    }
+                }
+                while(newRow.length<GRID_SIZE) newRow.push(0);
+                if (rotated[r].join(',') !== newRow.join(',')) moved=true;
+                rotated[r] = newRow;
+            }
+
+            if (moved) {
+                let final = rotated;
+                let back = (4-rotations)%4;
+                for(let i=0; i<back; i++) final = rotateLeft(final);
+                
+                let realMerged = mergedIndices.map(p => {
+                    let r=p.r, c=p.c;
+                    for(let i=0; i<back; i++) { const oldR=r; r=GRID_SIZE-1-c; c=oldR; }
+                    return {r,c};
+                });
+
+                grid = final;
+                score += scoreAdd;
+                scoreDisplay.textContent = score;
+
+                if (grid.flat().includes(TARGET_VALUE)) {
+                    render(null, realMerged);
+                    setTimeout(gameWin, 300);
+                    return;
+                }
+                
+                const newT = spawnTile();
+                render(newT, realMerged);
+                
+                if (checkOver()) setTimeout(() => gameOver(true), 500);
+            }
+        }
+
+        function rotateLeft(m) {
+            const N = m.length, res = Array(N).fill().map(()=>Array(N).fill(0));
+            for(let r=0;r<N;r++) for(let c=0;c<N;c++) res[N-1-c][r] = m[r][c];
+            return res;
+        }
+
+        function checkOver() {
+            if (grid.flat().includes(0)) return false;
+            for(let r=0; r<GRID_SIZE; r++) {
+                for(let c=0; c<GRID_SIZE; c++) {
+                    if (c<GRID_SIZE-1 && grid[r][c]===grid[r][c+1]) return false;
+                    if (r<GRID_SIZE-1 && grid[r][c]===grid[r+1][c]) return false;
+                }
+            }
+            return true;
+        }
+
+        function gameOver(stuck) {
+            isPlaying = false;
+            clearInterval(timerId);
+            document.getElementById('modal-msg').textContent = stuck ? "无法移动" : "时间耗尽";
+            document.getElementById('modal-sub').textContent = "很遗憾，未能完成挑战";
+            document.getElementById('restart-btn').textContent = "重新开始";
+            document.getElementById('restart-btn').onclick = () => startLevel(1);
+            gameModal.style.display = 'flex';
+        }
+
+        function gameWin() {
+            isPlaying = false;
+            clearInterval(timerId);
+            document.getElementById('modal-msg').textContent = "通关成功!";
+            document.getElementById('modal-sub').textContent = `耗时: ${formatTime(TIME_LIMIT-timeLeft)}`;
+            document.getElementById('restart-btn').textContent = "进入下一关";
+            document.getElementById('restart-btn').onclick = () => startLevel(level+1);
+            gameModal.style.display = 'flex';
+        }
+
+        function resetGame() { startLevel(1); }
+        function formatTime(s) { return `${Math.floor(s/60)}分${s%60}秒`; }
+
+        // --- Inputs ---
+        function setupInput() {
+            document.addEventListener('keydown', e => {
+                if(!isPlaying) return;
+                const m = {ArrowLeft:0, ArrowUp:1, ArrowRight:2, ArrowDown:3};
+                if (m[e.key] !== undefined) move(m[e.key]);
+            });
+
+            const area = document.getElementById('game-area');
+            let sx, sy;
+            area.addEventListener('touchstart', e => { sx=e.touches[0].clientX; sy=e.touches[0].clientY; e.preventDefault(); }, {passive:false});
+            area.addEventListener('touchend', e => {
+                if(!isPlaying) return;
+                const dx = e.changedTouches[0].clientX - sx;
+                const dy = e.changedTouches[0].clientY - sy;
+                if (Math.abs(dx)>Math.abs(dy)) { if(Math.abs(dx)>30) move(dx>0?2:0); }
+                else { if(Math.abs(dy)>30) move(dy>0?3:1); }
+            });
+        }
+
+        // --- AI & Settings ---
+        function showSettings() {
+            document.getElementById('api-key-input').value = geminiApiKey;
+            settingsModal.style.display = 'flex';
+        }
+        function closeSettings() { settingsModal.style.display = 'none'; }
+        function saveSettings() {
+            geminiApiKey = document.getElementById('api-key-input').value.trim();
+            localStorage.setItem('gemini_api_key', geminiApiKey);
+            closeSettings();
+            alert('API Key 已保存!');
+        }
+
+        async function summonOracle() {
+            // Environment Key check (for preview) OR User Key (for GitHub)
+            const apiKeyToUse = geminiApiKey || ""; 
+            
+            if (!apiKeyToUse) {
+                showSettings();
+                return;
+            }
+
+            aiBox.style.display = 'block';
+            aiContent.innerHTML = '<div class="spinner"></div><div style="text-align:center; margin-top:5px; font-size:12px;">先知正在凝视水晶球...</div>';
+
+            // 构建提示词
+            const boardStr = JSON.stringify(grid);
+            const prompt = `你是一个玩2048类游戏的神秘紫色先知。当前棋盘是：${boardStr} (0代表空)。
+            请用中文给我一个简短的、神秘兮兮的、但带有鼓励性质的建议或对局势的评价。
+            不要太长，一两句话即可。风格要符合紫色梦幻的主题。`;
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKeyToUse}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }]
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.error) {
+                    throw new Error(data.error.message);
+                }
+
+                const text = data.candidates[0].content.parts[0].text;
+                aiContent.innerHTML = text;
+
+            } catch (error) {
+                console.error(error);
+                aiContent.innerHTML = `<span style="color:#ef4444">先知连接断开了... (请检查 API Key)</span>`;
+            }
+        }
+
+        function closeAI() { aiBox.style.display = 'none'; }
+
+    </script>
+</body>
+</html>
